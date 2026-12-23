@@ -1,9 +1,10 @@
-
+import os
 import sqlite3
 import bcrypt
-import os
 
-DB_NAME = "breaktime.db"
+# Always use the database file located beside database.py
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_NAME = os.path.join(BASE_DIR, "breaktime.db")
 
 
 def get_connection():
@@ -19,9 +20,8 @@ def create_database():
     cursor = conn.cursor()
 
     try:
-
         # ======================================
-        # EMPLOYEES TABLE
+        # CREATE EMPLOYEES TABLE
         # ======================================
 
         cursor.execute("""
@@ -39,13 +39,6 @@ def create_database():
         # AUTOMATIC COLUMN MIGRATION
         # ======================================
 
-        existing_columns = {
-            row["name"]
-            for row in cursor.execute(
-                "PRAGMA table_info(employees)"
-            ).fetchall()
-        }
-
         required_columns = {
             "employee_code": "TEXT",
             "name": "TEXT",
@@ -58,6 +51,13 @@ def create_database():
             "active": "INTEGER DEFAULT 1"
         }
 
+        existing_columns = {
+            row["name"]
+            for row in cursor.execute(
+                "PRAGMA table_info(employees)"
+            ).fetchall()
+        }
+
         for column, datatype in required_columns.items():
 
             if column not in existing_columns:
@@ -68,7 +68,7 @@ def create_database():
                 )
 
         # ======================================
-        # ATTENDANCE TABLE
+        # CREATE ATTENDANCE TABLE
         # ======================================
 
         cursor.execute("""
@@ -84,7 +84,7 @@ def create_database():
         """)
 
         # ======================================
-        # BREAKS TABLE
+        # CREATE BREAKS TABLE
         # ======================================
 
         cursor.execute("""
@@ -101,15 +101,31 @@ def create_database():
         """)
 
         # ======================================
-        # INDEXES
+        # CREATE EMPLOYEE ID INDEX
+        # Only create if existing IDs are unique
         # ======================================
 
-        cursor.execute("""
-            CREATE UNIQUE INDEX IF NOT EXISTS
-            idx_employee_code
-            ON employees(employee_code)
+        duplicate_codes = cursor.execute("""
+            SELECT employee_code
+            FROM employees
             WHERE employee_code IS NOT NULL
-        """)
+            GROUP BY employee_code
+            HAVING COUNT(*) > 1
+            LIMIT 1
+        """).fetchone()
+
+        if duplicate_codes is None:
+
+            cursor.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS
+                idx_employee_code
+                ON employees(employee_code)
+                WHERE employee_code IS NOT NULL
+            """)
+
+        # ======================================
+        # CREATE ATTENDANCE AND BREAK INDEXES
+        # ======================================
 
         cursor.execute("""
             CREATE INDEX IF NOT EXISTS
@@ -124,7 +140,7 @@ def create_database():
         """)
 
         # ======================================
-        # DEFAULT ADMIN
+        # CREATE DEFAULT ADMIN IF NOT PRESENT
         # ======================================
 
         admin = cursor.execute("""

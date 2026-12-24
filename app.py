@@ -1333,9 +1333,9 @@ def edit_employee_profile():
                             st.session_state.user = updated_user
 
                             if normalize_role(updated_user["role"]) == "admin":
-                                st.session_state.navigation = "Dashboard"
+                                st.session_state.pending_navigation = "Dashboard"
                             else:
-                                st.session_state.navigation = "My Attendance"
+                                st.session_state.pending_navigation = "My Attendance"
 
                     st.rerun()
 
@@ -1748,6 +1748,17 @@ else:
 
             default_menu = "My Attendance"
 
+        # Apply pending navigation before creating the radio widget
+        if "pending_navigation" in st.session_state:
+
+            requested_navigation = st.session_state.pending_navigation
+
+            del st.session_state["pending_navigation"]
+
+            if requested_navigation in menu_options:
+                st.session_state.navigation = requested_navigation
+
+        # Set default navigation if required
         if st.session_state.get("navigation") not in menu_options:
             st.session_state.navigation = default_menu
 
